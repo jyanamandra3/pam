@@ -43,10 +43,13 @@ uploads/
 # Tests / coverage
 .coverage
 htmlcov/
-.md
+
 
 
 # -- Project specific
+
+*.md
+/media/
 
 valetdesk-5c0e7855721f.json
 
