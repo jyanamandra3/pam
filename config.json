@@ -1,0 +1,154 @@
+{
+  "_comment": "Vehicle Surveillance Configuration File",
+
+  "input": {
+    "_comment_type": "Select video or rtsp and set each source to a file path or RTSP URL",
+    "type": "video",
+    "cameras": [
+      {
+        "name": "ENTRY_1",
+        "type": "ENTRY",
+        "source": "media/exit-east.mp4",
+        "line": "entry_1"
+      },
+      {
+        "name": "ENTRY_2",
+        "type": "ENTRY",
+        "source": "media/entry-south.mp4",
+        "line": "entry_2"
+      },
+      {
+        "name": "EXIT_1",
+        "type": "EXIT",
+        "source": "media/entry-north.mp4",
+        "line": "exit_1"
+      },
+      {
+        "name": "EXIT_2",
+        "type": "EXIT",
+        "source": "media/exit-west.mp4",
+        "line": "exit_2"
+      }
+    ]
+  },
+
+
+  "parking": {
+    "ramp_enabled": true,
+    "ramps": [
+      {
+        "name": "R1",
+        "from": null,
+        "to": "Basement 1",
+        "entry_cameras": ["ENTRY_1", "ENTRY_2"],
+        "exit_cameras": ["EXIT_1", "EXIT_2"]
+      }
+    ],
+    "basements": [
+      {
+        "name": "Basement 1",
+        "capacity": 8,
+        "opening_occupied": 2
+      }
+    ]
+  },
+
+
+  "time": {
+
+    "_comment_mode": "video = use video timestamps | live = use real clock",
+    "mode": "video",
+
+    "_comment_video_start": "Only used when time.mode=video",
+    "video_start": "2026-01-01 09:00:00"
+  },
+
+
+  "models": {
+
+    "_comment": "Model + OCR resources",
+
+    "vehicle": "models/yolo11x.pt",
+    "plate": "models/11n_50epocs_11k.pt",
+    "vision_credentials": "models/valetdesk-5c0e7855721f.json",
+
+    "_comment_line_config": "Entry/Exit line calibration JSON",
+    "line_config": "models/entry_exit_lines.json"
+  },
+  
+  "ocr": {
+
+    "_comment": "OCR engine configuration",
+
+    "_comment_engine": "Select OCR engine: google | crnn",
+    "engine": "crnn",
+
+    "_comment_crnn_model": "Local CRNN model weights",
+    "crnn_model": "models/14_may_29971_273_0009_crnn_best.pth",
+
+    "_comment_crnn_charset": "CRNN character set file",
+    "crnn_charset": "models/charset.txt",
+
+    "_comment_crnn_image": "CRNN input dimensions",
+    "crnn_img_height": 48,
+    "crnn_img_width": 160
+  },
+
+
+  "runtime": {
+
+    "_comment_mode": "dev = GUI + logs + snapshots | prod = headless + fast",
+    "mode": "dev",
+
+    "_comment_headless": "Force disable GUI even in dev",
+    "headless": false,
+
+    "_comment_show_boxes": "Draw bounding boxes in GUI",
+    "show_boxes": true,
+
+    "_comment_snapshots": "Save entry/exit screenshots (dev recommended only)",
+    "save_snapshots": true,
+
+    "_comment_logs": "Verbose debug logging",
+    "verbose_logs": false,
+    "_comment_cpu_threads": "Torch CPU threads used for inference",
+    "cpu_threads": 2,
+
+    "_comment_detection": "YOLO + tracking parameters",
+    "conf_thres": 0.4,
+    "plate_conf_thres": 0.7,
+    "car_class_id": 2,
+    "vehicle_crop_padding": 20,
+    "max_ocr_attempts": 4,
+    "track_cleanup_frames": 150,
+    "stream_failure_log_interval": 2,
+    "_comment_plate_fail": "Plate detection failure handling",
+    "plate_fail_max_attempts": 4,
+    "save_plate_fail_snapshots": true,
+    "_comment_recording": "Optional output recording",
+    "save_output_video": true,
+    "output_fps": 50,
+    "output_resolution": [1280, 720],
+    "output_dir": "data/output"
+
+
+  },
+  "pending_ocr": {
+
+    "_comment": "Retry OCR when Google Vision is unavailable",
+
+    "enabled": true,
+
+    "_comment_interval": "How often to check pending OCR folder",
+
+    "retry_interval_minutes": 1,
+
+    "_comment_pending": "Images waiting for OCR because of network/API issues",
+
+    "pending_folder": "data/pending_ocr",
+
+    "_comment_processed": "Successfully processed pending OCR images",
+
+    "processed_folder": "data/processed_ocr"
+  }
+}

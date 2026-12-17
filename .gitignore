@@ -1,0 +1,59 @@
+# ===============================
+# Python / Flask .gitignore
+# ===============================
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+.env
+.env.*
+pip-wheel-metadata/
+
+# Flask specific
+instance/
+*.log
+
+# Gunicorn / uWSGI
+gunicorn.log
+uwsgi.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor / IDE
+.vscode/
+.idea/
+
+# Data / uploads (common in Flask apps)
+data/
+uploads/
+
+# ML / CV artifacts (optional)
+*.pt
+*.onnx
+*.h5
+*.ckpt
+
+# Tests / coverage
+.coverage
+htmlcov/
+.md
+
+
+# -- Project specific
+
+valetdesk-5c0e7855721f.json
+
+temp_file/
+output_data/
+backup/
+failed_data/
+data/
+models/
+

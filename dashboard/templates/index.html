@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Vehicle Surveillance Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #121212;
+            color: white;
+            margin: 20px;
+        }
+
+        h1 { margin-bottom: 10px; }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 8px;
+            border-bottom: 1px solid #333;
+            text-align: left;
+        }
+
+        th { background: #222; }
+
+        .badge-in  { color:#00ff88; font-weight:bold; }
+        .badge-ok  { color:#ffaa00; font-weight:bold; }
+        .badge-miss{ color:#ff5555; font-weight:bold; }
+
+        .metrics {
+            display:flex;
+            gap:15px;
+            margin-bottom:20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .card {
+            background:#1e1e1e;
+            padding:15px 25px;
+            border-radius:10px;
+            text-align:center;
+            min-width:130px;
+        }
+
+        .card h3 { margin:0; font-size:14px; color:#aaa; }
+        .card p  { margin:4px 0 0; font-size:22px; font-weight:bold; }
+
+        .filters {
+            margin:20px 0;
+            display:flex;
+            gap:10px;
+            flex-wrap: wrap;
+        }
+
+        input, button {
+            padding:6px 10px;
+            background:#222;
+            border:1px solid #444;
+            color:white;
+        }
+
+        button { cursor:pointer; }
+
+        img {
+            border-radius:6px;
+            cursor:pointer;
+            transition:0.2s;
+        }
+
+        img:hover { transform:scale(1.05); }
+
+        .modal {
+            display:none;
+            position:fixed;
+            z-index:1000;
+            padding-top:50px;
+            left:0; top:0;
+            width:100%; height:100%;
+            background:rgba(0,0,0,0.9);
+            text-align:center;
+        }
+
+        .modal img {
+            max-width:90%;
+            max-height:90%;
+        }
+
+        .metric-date {
+            margin-left: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>🚗 Vehicle Surveillance Dashboard</h1>
+
+
+<!-- ======================================================= -->
+<!-- METRICS -->
+<!-- ======================================================= -->
+
+<div class="metrics">
+
+    {% for basement in basements %}
+    <div class="card">
+        <h3>{{ basement.name }} · Available Slots</h3>
+        <p data-parking-availability>—</p>
+        <small>Estimated · {{ basement.capacity }} total slots</small>
+    </div>
+    {% endfor %}
+    <div class="card"><h3>Total Entry</h3><p id="mEntry">0</p><small id="mEntryCameras"></small></div>
+    <div class="card"><h3>Total Exit</h3><p id="mExit">0</p><small id="mExitCameras"></small></div>
+    <div class="card"><h3>Open Sessions</h3><p id="mInside">0</p></div>
+    <div class="card"><h3>Entry Plates Read</h3><p id="mRec">0</p></div>
+    <div class="card"><h3>Unread Entry Plates</h3><p id="mMiss">0</p></div>
+    <div class="card"><h3>Entry Plate Read Rate</h3><p id="mAcc">0%</p></div>
+
+    <!-- NEW: date filter for metrics -->
+    <div class="metric-date">
+        <label for="metricDate">Processed on</label>
+        <input type="date" id="metricDate" value="{{ counter_day }}" onchange="loadMetrics()">
+    </div>
+
+</div>
+
+{% if ramps %}
+<h2>Ramp Crossings</h2>
+<table>
+    <thead><tr><th>Ramp</th><th>Toward lower basement</th><th>Return direction</th></tr></thead>
+    <tbody>
+    {% for ramp in ramps %}
+        {% set source = ramp.source or "Entrance" %}
+        <tr data-ramp-counts>
+            <th scope="row">{{ ramp.name }}</th>
+            <td>{{ source }} → {{ ramp.destination }} <strong data-forward>—</strong></td>
+            <td>{{ ramp.destination }} → {{ source }} <strong data-reverse>—</strong></td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<!-- ======================================================= -->
+<!-- FILTERS (history only) -->
+<!-- ======================================================= -->
+
+<div class="filters">
+    <input id="searchPlate" placeholder="Search plate">
+    <input type="date" id="startDate">
+    <input type="date" id="endDate">
+    <button onclick="refresh()">Filter</button>
+</div>
+
+
+<!-- ======================================================= -->
+<!-- LIVE -->
+<!-- ======================================================= -->
+
+<h2>Open Sessions</h2>
+{% if video_time %}
+<p>Entry and exit times use the configured video start time.</p>
+{% endif %}
+
+<table>
+<thead>
+<tr>
+<th>Plate</th>
+<th>Entry Time</th>
+</tr>
+</thead>
+<tbody id="liveBody"></tbody>
+</table>
+
+
+<!-- ======================================================= -->
+<!-- HISTORY -->
+<!-- ======================================================= -->
+
+<h2>History</h2>
+
+<table>
+<thead>
+<tr>
+<th>Plate</th>
+<th>Entry</th>
+<th>Exit</th>
+<th>Duration(s)</th>
+<th>Status</th>
+<th>Full</th>
+<th>Crop</th>
+</tr>
+</thead>
+<tbody id="historyBody"></tbody>
+</table>
+
+
+<!-- ======================================================= -->
+<!-- IMAGE MODAL -->
+<!-- ======================================================= -->
+
+<div id="imgModal" class="modal" onclick="closeModal()">
+    <img id="modalImg">
+</div>
+
+
+<script>
+
+function openModal(src){
+    imgModal.style.display="block";
+    modalImg.src = src;
+}
+
+function closeModal(){
+    imgModal.style.display="none";
+}
+
+
+/* =======================================================
+   METRICS (DAY-WISE)
+======================================================= */
+
+async function loadMetrics() {
+
+    const day = metricDate.value;
+
+    const r = await fetch(`/api/metrics?day=${day}`);
+    const d = await r.json();
+
+    document.querySelectorAll("[data-parking-availability]").forEach((slot, index) => {
+        slot.innerText = d.parking[index]?.available_slots ?? "—";
+    });
+    document.querySelectorAll("[data-ramp-counts]").forEach((row, index) => {
+        row.querySelector("[data-forward]").innerText = d.ramps[index]?.forward ?? "—";
+        row.querySelector("[data-reverse]").innerText = d.ramps[index]?.reverse ?? "—";
+    });
+    mEntry.innerText  = d.total_entry;
+    mExit.innerText   = d.total_exit;
+    mEntryCameras.innerText = `${d.entry_camera_count} configured`;
+    mExitCameras.innerText = `${d.exit_camera_count} configured`;
+    mInside.innerText = d.inside;
+    mRec.innerText    = d.recognized;
+    mMiss.innerText   = d.missed;
+    mAcc.innerText    = d.accuracy + "%";
+}
+
+
+
+/* =======================================================
+   LIVE
+======================================================= */
+
+async function loadLive() {
+
+    const r = await fetch("/api/live");
+    const d = await r.json();
+
+    liveBody.innerHTML = "";
+
+    d.forEach(x=>{
+        liveBody.innerHTML += `
+            <tr>
+                <td>${x.plate}</td>
+                <td>${x.entry_time}</td>
+            </tr>
+        `;
+    });
+}
+
+
+/* =======================================================
+   HISTORY
+======================================================= */
+
+async function loadHistory() {
+
+    const plate = searchPlate.value;
+    const start = startDate.value;
+    const end   = endDate.value;
+
+    const url = `/api/history?plate=${plate}&start=${start}&end=${end}`;
+
+    const r = await fetch(url);
+    const d = await r.json();
+
+    historyBody.innerHTML = "";
+
+    d.forEach(x=>{
+
+        let badge =
+            x.status==="IN" ? "badge-in" :
+            x.status==="OK" ? "badge-ok" :
+            "badge-miss";
+
+        const full = x.snapshot_full_url
+            ? `<img src="${x.snapshot_full_url}" alt="Full vehicle snapshot" width="120" onclick="openModal(this.src)">`
+            : "--";
+
+        const crop = x.snapshot_crop_url
+            ? `<img src="${x.snapshot_crop_url}" alt="Plate crop" width="120" onclick="openModal(this.src)">`
+            : "--";
+        const status = x.status === "ENTRY_MISSED" ? "Unmatched exit" : x.status;
+
+        historyBody.innerHTML += `
+            <tr>
+                <td>${x.plate}</td>
+                <td>${x.entry_time || "--"}</td>
+                <td>${x.exit_time || "--"}</td>
+                <td>${x.duration || "--"}</td>
+                <td class="${badge}">${status}</td>
+                <td>${full}</td>
+                <td>${crop}</td>
+            </tr>
+        `;
+    });
+}
+
+
+/* =======================================================
+   REFRESH
+======================================================= */
+
+async function refresh() {
+    await loadMetrics();
+    await loadLive();
+    await loadHistory();
+}
+
+setInterval(refresh, 3000);
+refresh();
+
+</script>
+
+</body>
+</html>
