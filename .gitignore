@@ -49,7 +49,7 @@ htmlcov/
 # -- Project specific
 
 *.md
-/media/
+media/
 
 valetdesk-5c0e7855721f.json
 
